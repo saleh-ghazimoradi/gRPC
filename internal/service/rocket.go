@@ -11,7 +11,7 @@ import (
 
 type RocketService interface {
 	GetRocketById(ctx context.Context, id string) (*domain.Rocket, error)
-	CreateRocket(ctx context.Context, input *dto.Rocket) error
+	CreateRocket(ctx context.Context, input *dto.Rocket) (*domain.Rocket, error)
 	DeleteRocket(ctx context.Context, id string) error
 }
 
@@ -23,16 +23,18 @@ func (s *rocketService) GetRocketById(ctx context.Context, id string) (*domain.R
 	return s.repository.GetRocketById(ctx, id)
 }
 
-func (s *rocketService) CreateRocket(ctx context.Context, input *dto.Rocket) error {
-	if err := s.repository.CreateRocket(ctx, &domain.Rocket{
+func (s *rocketService) CreateRocket(ctx context.Context, input *dto.Rocket) (*domain.Rocket, error) {
+	rocket := &domain.Rocket{
 		ID:      bson.NewObjectID(),
 		Name:    input.Name,
 		Type:    input.Type,
 		Flights: input.Flights,
-	}); err != nil {
-		return fmt.Errorf("errors creating a rocket: %w", err)
 	}
-	return nil
+	createdRocket, err := s.repository.CreateRocket(ctx, rocket)
+	if err != nil {
+		return nil, fmt.Errorf("errors creating a rocket: %w", err)
+	}
+	return createdRocket, nil
 }
 
 func (s *rocketService) DeleteRocket(ctx context.Context, id string) error {

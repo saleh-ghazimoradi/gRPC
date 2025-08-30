@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+option go_package = "./internal/gateway/proto";
+
+package rocket;
+
+message Rocket {
+  string id = 1;
+  string name = 2;
+  string type = 3;
+  int32 flights = 4; 
+}
+
+message GetRocketRequest {
+  string id = 1;
+}
+
+message GetRocketResponse {
+  Rocket rocket = 1;
+}
+
+message CreateRocketRequest {
+  string name = 1;
+  string type = 2;
+  int32 flights = 3;
+}
+
+message CreateRocketResponse {
+  Rocket rocket = 1;
+}
+
+message DeleteRocketRequest {
+  string id = 1;
+}
+
+message DeleteRocketResponse {
+  string status = 1;
+}
+
+service RocketService {
+  rpc GetRocket(GetRocketRequest) returns (GetRocketResponse);
+  rpc CreateRocket(CreateRocketRequest) returns (CreateRocketResponse);
+  rpc DeleteRocket(DeleteRocketRequest) returns (DeleteRocketResponse);
+}

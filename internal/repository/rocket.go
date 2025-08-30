@@ -11,7 +11,7 @@ import (
 
 type RocketRepository interface {
 	GetRocketById(ctx context.Context, id string) (*domain.Rocket, error)
-	CreateRocket(ctx context.Context, rocket *domain.Rocket) error
+	CreateRocket(ctx context.Context, rocket *domain.Rocket) (*domain.Rocket, error)
 	DeleteRocket(ctx context.Context, id string) error
 }
 
@@ -34,11 +34,13 @@ func (r *rocketRepository) GetRocketById(ctx context.Context, id string) (*domai
 	return rocket, nil
 }
 
-func (r *rocketRepository) CreateRocket(ctx context.Context, rocket *domain.Rocket) error {
-	if _, err := r.collection.InsertOne(ctx, rocket); err != nil {
-		return fmt.Errorf("create rocket: %w", err)
+func (r *rocketRepository) CreateRocket(ctx context.Context, rocket *domain.Rocket) (*domain.Rocket, error) {
+	result, err := r.collection.InsertOne(ctx, rocket)
+	if err != nil {
+		return nil, fmt.Errorf("create rocket: %w", err)
 	}
-	return nil
+	rocket.ID = result.InsertedID.(bson.ObjectID)
+	return rocket, nil
 }
 
 func (r *rocketRepository) DeleteRocket(ctx context.Context, id string) error {

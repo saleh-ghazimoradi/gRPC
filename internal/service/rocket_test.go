@@ -25,9 +25,13 @@ func (m *MockRocketRepository) GetRocketById(ctx context.Context, id string) (*d
 	return rocket.(*domain.Rocket), args.Error(1)
 }
 
-func (m *MockRocketRepository) CreateRocket(ctx context.Context, rocket *domain.Rocket) error {
+func (m *MockRocketRepository) CreateRocket(ctx context.Context, rocket *domain.Rocket) (*domain.Rocket, error) {
 	args := m.Called(ctx, rocket)
-	return args.Error(0)
+	rocketResult := args.Get(0)
+	if rocketResult == nil {
+		return nil, args.Error(1)
+	}
+	return rocketResult.(*domain.Rocket), args.Error(1)
 }
 
 func (m *MockRocketRepository) DeleteRocket(ctx context.Context, id string) error {
@@ -36,7 +40,6 @@ func (m *MockRocketRepository) DeleteRocket(ctx context.Context, id string) erro
 }
 
 func TestRocketService_GetRocketById(t *testing.T) {
-
 	mockRepo := &MockRocketRepository{}
 	service := NewRocketService(mockRepo)
 	ctx := context.Background()
@@ -51,7 +54,6 @@ func TestRocketService_GetRocketById(t *testing.T) {
 	}
 
 	t.Run("successful get rocket by ID", func(t *testing.T) {
-
 		mockRepo.On("GetRocketById", ctx, rocketID).Return(expectedRocket, nil).Once()
 
 		result, err := service.GetRocketById(ctx, rocketID)
@@ -62,7 +64,6 @@ func TestRocketService_GetRocketById(t *testing.T) {
 	})
 
 	t.Run("rocket not found", func(t *testing.T) {
-
 		mockRepo.On("GetRocketById", ctx, rocketID).Return(nil, nil).Once()
 
 		result, err := service.GetRocketById(ctx, rocketID)
@@ -73,7 +74,6 @@ func TestRocketService_GetRocketById(t *testing.T) {
 	})
 
 	t.Run("repository error", func(t *testing.T) {
-
 		expectedErr := fmt.Errorf("get rocket by id: %w", errors.New("database error"))
 		mockRepo.On("GetRocketById", ctx, rocketID).Return(nil, expectedErr).Once()
 
@@ -87,7 +87,6 @@ func TestRocketService_GetRocketById(t *testing.T) {
 }
 
 func TestRocketService_CreateRocket(t *testing.T) {
-
 	mockRepo := &MockRocketRepository{}
 	service := NewRocketService(mockRepo)
 	ctx := context.Background()
@@ -98,24 +97,34 @@ func TestRocketService_CreateRocket(t *testing.T) {
 		Flights: 5,
 	}
 
-	t.Run("successful create rocket", func(t *testing.T) {
+	expectedRocket := &domain.Rocket{
+		ID:      bson.NewObjectID(), // Mocked ID
+		Name:    input.Name,
+		Type:    input.Type,
+		Flights: input.Flights,
+	}
 
+	t.Run("successful create rocket", func(t *testing.T) {
 		mockRepo.On("CreateRocket", ctx, mock.MatchedBy(func(rocket *domain.Rocket) bool {
 			assert.Equal(t, input.Name, rocket.Name)
 			assert.Equal(t, input.Type, rocket.Type)
 			assert.Equal(t, input.Flights, rocket.Flights)
 			assert.NotEmpty(t, rocket.ID)
 			return true
-		})).Return(nil).Once()
+		})).Return(expectedRocket, nil).Once()
 
-		err := service.CreateRocket(ctx, input)
+		result, err := service.CreateRocket(ctx, input)
 
 		assert.NoError(t, err)
+		assert.NotNil(t, result)
+		assert.Equal(t, expectedRocket.Name, result.Name)
+		assert.Equal(t, expectedRocket.Type, result.Type)
+		assert.Equal(t, expectedRocket.Flights, result.Flights)
+		assert.NotEmpty(t, result.ID)
 		mockRepo.AssertExpectations(t)
 	})
 
 	t.Run("repository error on create", func(t *testing.T) {
-
 		innerErr := errors.New("database error")
 		expectedErr := fmt.Errorf("create rocket: %w", innerErr)
 		mockRepo.On("CreateRocket", ctx, mock.MatchedBy(func(rocket *domain.Rocket) bool {
@@ -124,11 +133,12 @@ func TestRocketService_CreateRocket(t *testing.T) {
 			assert.Equal(t, input.Flights, rocket.Flights)
 			assert.NotEmpty(t, rocket.ID)
 			return true
-		})).Return(expectedErr).Once()
+		})).Return(nil, expectedErr).Once()
 
-		err := service.CreateRocket(ctx, input)
+		result, err := service.CreateRocket(ctx, input)
 
 		assert.Error(t, err)
+		assert.Nil(t, result)
 		assert.Contains(t, err.Error(), "errors creating a rocket")
 		assert.ErrorIs(t, err, innerErr)
 		mockRepo.AssertExpectations(t)
@@ -136,14 +146,12 @@ func TestRocketService_CreateRocket(t *testing.T) {
 }
 
 func TestRocketService_DeleteRocket(t *testing.T) {
-
 	mockRepo := &MockRocketRepository{}
 	service := NewRocketService(mockRepo)
 	ctx := context.Background()
 	rocketID := "507f1f77bcf86cd799439011"
 
 	t.Run("successful delete rocket", func(t *testing.T) {
-
 		mockRepo.On("DeleteRocket", ctx, rocketID).Return(nil).Once()
 
 		err := service.DeleteRocket(ctx, rocketID)
@@ -153,7 +161,6 @@ func TestRocketService_DeleteRocket(t *testing.T) {
 	})
 
 	t.Run("repository error on delete", func(t *testing.T) {
-
 		innerErr := errors.New("database error")
 		expectedErr := fmt.Errorf("delete rocket: %w", innerErr)
 		mockRepo.On("DeleteRocket", ctx, rocketID).Return(expectedErr).Once()
